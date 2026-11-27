@@ -1,0 +1,2401 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DISPERKIMTA Kota Singkawang — Peta Interaktif & Infografis Kawasan Kumuh 2025/2026</title>
+    
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        gov: {
+                            navy: '#0B1F3A',
+                            blue: '#163A6B',
+                            teal: '#0D9488',
+                            tealLight: '#14B8A6',
+                            gold: '#D97706',
+                            amber: '#F59E0B',
+                            surface: '#F8FAFC'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Leaflet Map Container */
+        #slumMap {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* Animasi Radar / Pulse Marker Aktif */
+        .radar-pulse-container {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .radar-ring {
+            position: absolute;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: 3px solid #F59E0B;
+            background-color: rgba(245, 158, 11, 0.25);
+            animation: radarWave 1.8s infinite cubic-bezier(0.24, 0, 0.38, 1);
+            pointer-events: none;
+        }
+
+        .radar-ring-delayed {
+            position: absolute;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: 2px solid #0D9488;
+            background-color: rgba(13, 148, 136, 0.18);
+            animation: radarWave 1.8s infinite 0.9s cubic-bezier(0.24, 0, 0.38, 1);
+            pointer-events: none;
+        }
+
+        @keyframes radarWave {
+            0% {
+                transform: scale(0.35);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(2.1);
+                opacity: 0;
+            }
+        }
+
+        .custom-pin {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9999px;
+            font-weight: 800;
+            color: white;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            border: 2.5px solid #ffffff;
+            transition: transform 0.25s ease, background-color 0.25s ease;
+        }
+
+        .custom-pin.active-pin {
+            transform: scale(1.25);
+            border-color: #FEF08A;
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.9);
+            z-index: 999 !important;
+        }
+
+        /* Animasi Garis Batas Poligon Aktif */
+        @keyframes dashFlow {
+            to {
+                stroke-dashoffset: -48;
+            }
+        }
+        .animated-polygon {
+            animation: dashFlow 1.1s linear infinite;
+        }
+
+        /* Label RT/RW Permanen di Peta */
+        .leaflet-tooltip.rtrw-label {
+            background: rgba(11, 31, 58, 0.88);
+            color: #FEF08A;
+            border: 1px solid rgba(251, 191, 36, 0.7);
+            border-radius: 5px;
+            padding: 1px 6px;
+            font-family: 'Inter', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            pointer-events: none;
+        }
+        .leaflet-tooltip.rtrw-label::before {
+            display: none;
+        }
+
+        /* Leaflet Tooltip Styling */
+        .leaflet-tooltip.slum-tooltip {
+            background: rgba(11, 31, 58, 0.92);
+            color: #fff;
+            border: 1px solid rgba(245, 158, 11, 0.6);
+            border-radius: 8px;
+            padding: 4px 10px;
+            font-family: 'Inter', sans-serif;
+            font-size: 11px;
+            font-weight: 600;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+        }
+        .leaflet-tooltip.slum-tooltip::before {
+            border-top-color: rgba(11, 31, 58, 0.92);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-gov-teal selection:text-white">
+
+    <!-- ===================================================================== -->
+    <!-- 1. HEADER RESMI PEMERINTAH KOTA SINGKAWANG                            -->
+    <!-- ===================================================================== -->
+    <header class="bg-gradient-to-r from-gov-navy via-gov-blue to-gov-navy text-white shadow-lg border-b-4 border-gov-amber sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                <!-- Identitas Instansi -->
+                <div class="flex items-center gap-3.5">
+                    <!-- Lambang / Emblem Kota Singkawang (SVG Stilasi Resmi) -->
+                    <div class="w-12 h-12 rounded-xl bg-white/10 backdrop-blur-sm border border-white/20 flex items-center justify-center shrink-0 shadow-inner">
+                        <svg class="w-8 h-8 text-amber-400" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M32 6L10 15V31C10 45.5 19.4 58.6 32 62C44.6 58.6 54 45.5 54 31V15L32 6Z" fill="#0D9488" stroke="#FBBF24" stroke-width="3"/>
+                            <path d="M32 14L20 28H27V44H37V28H44L32 14Z" fill="#FEF3C7"/>
+                            <circle cx="32" cy="49" r="3" fill="#FBBF24"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-bold tracking-wider uppercase text-amber-300">PEMERINTAH KOTA SINGKAWANG</span>
+                            <span class="text-white/40">|</span>
+                            <span class="text-xs font-extrabold tracking-wider uppercase bg-gov-teal/40 border border-teal-400/40 px-2 py-0.5 rounded-md text-teal-100">DISPERKIMTA</span>
+                        </div>
+                        <h1 class="text-base sm:text-xl font-display font-extrabold tracking-tight text-white mt-0.5">
+                            Peta Interaktif & Infografis Kawasan Kumuh
+                        </h1>
+                        <p class="text-[11px] sm:text-xs text-slate-300">
+                            SK Wali Kota Singkawang No. <span class="font-semibold text-amber-200">600.2/91/DN-04.KIM Tahun 2025</span> &bull; Rakor Penanganan Kumuh 2026
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Navigasi Tab Utama -->
+                <nav class="flex items-center gap-1.5 bg-white/10 p-1 rounded-xl border border-white/15 self-start lg:self-auto">
+                    <button onclick="switchMainTab('peta')" id="tabBtn-peta" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-gov-amber text-gov-navy shadow transition-all">
+                        <i class="fa-solid fa-map-location-dot"></i>
+                        <span>Peta Animasi</span>
+                    </button>
+                    <button onclick="switchMainTab('infografis')" id="tabBtn-infografis" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white/85 hover:text-white hover:bg-white/10 transition-all">
+                        <i class="fa-solid fa-chart-pie"></i>
+                        <span>Infografis & Grafik</span>
+                    </button>
+                    <button onclick="switchMainTab('pokja')" id="tabBtn-pokja" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white/85 hover:text-white hover:bg-white/10 transition-all">
+                        <i class="fa-solid fa-users-gear"></i>
+                        <span>7 Aspek & POKJA PKP</span>
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- 2. KARTU STATISTIK UTAMA (KPI RINGKASAN SK KUMUH 2025)                -->
+    <!-- ===================================================================== -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+            <!-- KPI 1: Total Luas -->
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 hover:border-gov-teal transition-all relative overflow-hidden group">
+                <div class="absolute right-0 top-0 w-14 h-14 bg-teal-50 rounded-bl-full -mr-2 -mt-2 transition-transform group-hover:scale-110"></div>
+                <div class="flex items-center gap-2 text-gov-teal text-xs font-bold uppercase tracking-wide relative">
+                    <i class="fa-solid fa-vector-square"></i>
+                    <span>Total Luas</span>
+                </div>
+                <div class="mt-1.5 flex items-baseline gap-1 relative">
+                    <span class="text-xl sm:text-2xl font-display font-extrabold text-gov-navy">88,14</span>
+                    <span class="text-xs font-bold text-slate-500">Ha</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">Delineasi SK 2025</p>
+            </div>
+
+            <!-- KPI 2: Jumlah Lokasi -->
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 hover:border-gov-blue transition-all relative overflow-hidden group">
+                <div class="absolute right-0 top-0 w-14 h-14 bg-blue-50 rounded-bl-full -mr-2 -mt-2 transition-transform group-hover:scale-110"></div>
+                <div class="flex items-center gap-2 text-gov-blue text-xs font-bold uppercase tracking-wide relative">
+                    <i class="fa-solid fa-location-dot"></i>
+                    <span>Sebaran</span>
+                </div>
+                <div class="mt-1.5 flex items-baseline gap-1 relative">
+                    <span class="text-xl sm:text-2xl font-display font-extrabold text-gov-navy">10</span>
+                    <span class="text-xs font-bold text-slate-500">Lokasi</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">24 Titik RT/RW</p>
+            </div>
+
+            <!-- KPI 3: Kecamatan -->
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 hover:border-indigo-500 transition-all relative overflow-hidden group">
+                <div class="absolute right-0 top-0 w-14 h-14 bg-indigo-50 rounded-bl-full -mr-2 -mt-2 transition-transform group-hover:scale-110"></div>
+                <div class="flex items-center gap-2 text-indigo-600 text-xs font-bold uppercase tracking-wide relative">
+                    <i class="fa-solid fa-city"></i>
+                    <span>Wilayah</span>
+                </div>
+                <div class="mt-1.5 flex items-baseline gap-1 relative">
+                    <span class="text-xl sm:text-2xl font-display font-extrabold text-gov-navy">5</span>
+                    <span class="text-xs font-bold text-slate-500">Kecamatan</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">Seluruh Kecamatan</p>
+            </div>
+
+            <!-- KPI 4: Penduduk -->
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 hover:border-amber-500 transition-all relative overflow-hidden group">
+                <div class="absolute right-0 top-0 w-14 h-14 bg-amber-50 rounded-bl-full -mr-2 -mt-2 transition-transform group-hover:scale-110"></div>
+                <div class="flex items-center gap-2 text-amber-600 text-xs font-bold uppercase tracking-wide relative">
+                    <i class="fa-solid fa-people-group"></i>
+                    <span>Penduduk</span>
+                </div>
+                <div class="mt-1.5 flex items-baseline gap-1 relative">
+                    <span class="text-xl sm:text-2xl font-display font-extrabold text-gov-navy">9.156</span>
+                    <span class="text-xs font-bold text-slate-500">Jiwa</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">Warga Terdampak</p>
+            </div>
+
+            <!-- KPI 5: Kepadatan -->
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 hover:border-rose-500 transition-all relative overflow-hidden group">
+                <div class="absolute right-0 top-0 w-14 h-14 bg-rose-50 rounded-bl-full -mr-2 -mt-2 transition-transform group-hover:scale-110"></div>
+                <div class="flex items-center gap-2 text-rose-600 text-xs font-bold uppercase tracking-wide relative">
+                    <i class="fa-solid fa-users-between-lines"></i>
+                    <span>Kepadatan</span>
+                </div>
+                <div class="mt-1.5 flex items-baseline gap-1 relative">
+                    <span class="text-xl sm:text-2xl font-display font-extrabold text-gov-navy">104</span>
+                    <span class="text-xs font-bold text-slate-500">Jiwa/Ha</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">Rata-Rata Kota</p>
+            </div>
+
+            <!-- KPI 6: Kategori Kekumuhan -->
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 hover:border-sky-500 transition-all relative overflow-hidden group">
+                <div class="absolute right-0 top-0 w-14 h-14 bg-sky-50 rounded-bl-full -mr-2 -mt-2 transition-transform group-hover:scale-110"></div>
+                <div class="flex items-center gap-2 text-sky-600 text-xs font-bold uppercase tracking-wide relative">
+                    <i class="fa-solid fa-layer-group"></i>
+                    <span>Kategori</span>
+                </div>
+                <div class="mt-1.5 relative">
+                    <span class="inline-block text-sm sm:text-base font-display font-extrabold text-sky-800 bg-sky-100 px-2 py-0.5 rounded-lg">Kumuh Ringan</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">100% Lokasi (Skor 16–31)</p>
+            </div>
+
+            <!-- KPI 7: Legalitas Tanah -->
+            <div class="col-span-2 sm:col-span-1 bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 hover:border-emerald-500 transition-all relative overflow-hidden group">
+                <div class="absolute right-0 top-0 w-14 h-14 bg-emerald-50 rounded-bl-full -mr-2 -mt-2 transition-transform group-hover:scale-110"></div>
+                <div class="flex items-center gap-2 text-emerald-600 text-xs font-bold uppercase tracking-wide relative">
+                    <i class="fa-solid fa-file-shield"></i>
+                    <span>Legalitas</span>
+                </div>
+                <div class="mt-1.5 relative">
+                    <span class="inline-flex items-center gap-1 text-sm sm:text-base font-display font-extrabold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-lg">
+                        <i class="fa-solid fa-circle-check text-xs"></i> Tanah Legal
+                    </span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">Siap Intervensi Fisik</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- KONTEN UTAMA (BERDASARKAN TAB)                                        -->
+    <!-- ===================================================================== -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-10">
+
+        <!-- ================================================================= -->
+        <!-- TAB 1: PETA ANIMASI INTERAKTIF & PANEL DETAIL LOKASI              -->
+        <!-- ================================================================= -->
+        <div id="section-peta" class="space-y-4">
+            
+            <!-- Toolbar Kontrol Animasi Tur & Filter -->
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+                
+                <!-- Kontrol Tur Animasi Otomatis -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center gap-2 bg-gov-navy text-white px-3 py-1.5 rounded-xl">
+                        <span class="relative flex h-2.5 w-2.5">
+                            <span id="tourPulseDot" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75 hidden"></span>
+                            <span id="tourStaticDot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-slate-400"></span>
+                        </span>
+                        <span class="text-xs font-bold tracking-wide">TUR ANIMASI KAWASAN</span>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="prevLocation()" title="Lokasi Sebelumnya" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition active:scale-95">
+                            <i class="fa-solid fa-backward-step"></i>
+                        </button>
+                        
+                        <button onclick="toggleAutoTour()" id="btnPlayPause" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-gov-teal to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white font-bold text-xs shadow-sm transition active:scale-95">
+                            <i id="iconPlayPause" class="fa-solid fa-play"></i>
+                            <span id="textPlayPause">Putar Tur Otomatis</span>
+                        </button>
+
+                        <button onclick="nextLocation()" title="Lokasi Berikutnya" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition active:scale-95">
+                            <i class="fa-solid fa-forward-step"></i>
+                        </button>
+
+                        <button onclick="resetMapView()" title="Tampilkan Semua Lokasi" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-expand"></i>
+                            <span class="hidden sm:inline">Reset Peta</span>
+                        </button>
+                    </div>
+
+                    <!-- Indikator Urutan Lokasi -->
+                    <span id="tourCounterBadge" class="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1.5 rounded-lg">
+                        Semua (10 Lokasi)
+                    </span>
+                </div>
+
+                <!-- Filter Kecamatan, Prioritas & Basemap -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Filter Kecamatan -->
+                    <div class="flex items-center gap-1.5">
+                        <label for="filterKecamatan" class="text-xs font-semibold text-slate-500 hidden sm:inline">Kecamatan:</label>
+                        <select id="filterKecamatan" onchange="applyFilters()" class="bg-slate-50 border border-slate-300 text-slate-800 text-xs font-semibold rounded-xl px-3 py-2 focus:ring-2 focus:ring-gov-teal focus:border-gov-teal outline-none">
+                            <option value="ALL">Semua Kecamatan (5)</option>
+                            <option value="Singkawang Selatan">Singkawang Selatan (3)</option>
+                            <option value="Singkawang Tengah">Singkawang Tengah (3)</option>
+                            <option value="Singkawang Barat">Singkawang Barat (2)</option>
+                            <option value="Singkawang Timur">Singkawang Timur (1)</option>
+                            <option value="Singkawang Utara">Singkawang Utara (1)</option>
+                        </select>
+                    </div>
+
+                    <!-- Filter Prioritas -->
+                    <div class="flex items-center gap-1.5">
+                        <label for="filterPrioritas" class="text-xs font-semibold text-slate-500 hidden sm:inline">Prioritas:</label>
+                        <select id="filterPrioritas" onchange="applyFilters()" class="bg-slate-50 border border-slate-300 text-slate-800 text-xs font-semibold rounded-xl px-3 py-2 focus:ring-2 focus:ring-gov-teal focus:border-gov-teal outline-none">
+                            <option value="ALL">Semua Prioritas</option>
+                            <option value="C1/3">Prioritas C1/3 (Tinggi)</option>
+                            <option value="C3/6">Prioritas C3/6 (Sedang)</option>
+                            <option value="C5/9">Prioritas C5/9 (Rendah)</option>
+                        </select>
+                    </div>
+
+                    <!-- Toggle Layer Peta (Satelit Esri vs OSM) -->
+                    <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                        <button onclick="setBasemap('esri')" id="btnBaseEsri" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-gov-blue text-white shadow-sm transition">
+                            <i class="fa-solid fa-satellite mr-1"></i>Citra Satelit
+                        </button>
+                        <button onclick="setBasemap('osm')" id="btnBaseOsm" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+                            <i class="fa-solid fa-map mr-1"></i>Peta Jalan
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bar Kontrol Toggle Layer Delineasi SK Kumuh 2025 -->
+            <div class="bg-white rounded-2xl px-4 py-2.5 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2 text-xs font-extrabold text-gov-navy">
+                    <i class="fa-solid fa-draw-polygon text-gov-teal text-sm"></i>
+                    <span>LAYER DELINEASI LAMPIRAN II SK KUMUH:</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="toggleLayerOption('polygons')" id="toggleBtn-polygons" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-teal-50 text-gov-teal border border-teal-300 shadow-xs transition">
+                        <i class="fa-solid fa-check-square"></i>
+                        <span>Batas Delineasi Poligon</span>
+                    </button>
+                    <button onclick="toggleLayerOption('subsegments')" id="toggleBtn-subsegments" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 shadow-xs transition">
+                        <i class="fa-solid fa-check-square"></i>
+                        <span>Sub-Segmen RT/RW (24 Segmen)</span>
+                    </button>
+                    <button onclick="toggleLayerOption('labels')" id="toggleBtn-labels" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-50 text-gov-blue border border-blue-300 shadow-xs transition">
+                        <i class="fa-solid fa-check-square"></i>
+                        <span>Label RT/RW</span>
+                    </button>
+                    <button onclick="toggleLayerOption('radar')" id="toggleBtn-radar" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-300 shadow-xs transition">
+                        <i class="fa-solid fa-check-square"></i>
+                        <span>Efek Radar Animasi</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Grid Utama: Peta Interaktif (Kiri/Tengah) + Panel Detail & Daftar (Kanan) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                
+                <!-- Kolom Kiri (7 Kolom): Canvas Peta Leaflet HD -->
+                <div class="lg:col-span-7 xl:col-span-8 flex flex-col gap-3">
+                    <div class="bg-white rounded-2xl p-2 shadow-sm border border-slate-200 relative">
+                        <div class="w-full h-[430px] sm:h-[520px] lg:h-[580px] rounded-xl overflow-hidden relative">
+                            <div id="slumMap"></div>
+
+                            <!-- Overlay Legenda Mengambang di Pojok Kiri Bawah Peta -->
+                            <div class="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-md p-3 rounded-xl shadow-lg border border-slate-200 max-w-[245px] text-xs">
+                                <div class="font-bold text-gov-navy mb-1.5 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-layer-group text-gov-teal"></i>
+                                    <span>Legenda Delineasi & Prioritas</span>
+                                </div>
+                                <div class="space-y-1.5 text-[11px]">
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-4 h-3 rounded-xs bg-rose-600/40 border-2 border-rose-600 shrink-0"></span>
+                                        <span class="font-medium text-slate-700">Prioritas <b>C1/3</b> (Pertimbangan Tinggi)</span>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-4 h-3 rounded-xs bg-amber-500/40 border-2 border-amber-500 shrink-0"></span>
+                                        <span class="font-medium text-slate-700">Prioritas <b>C3/6</b> (Pertimbangan Sedang)</span>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-4 h-3 rounded-xs bg-teal-600/40 border-2 border-teal-600 shrink-0"></span>
+                                        <span class="font-medium text-slate-700">Prioritas <b>C5/9</b> (Pertimbangan Rendah)</span>
+                                    </div>
+                                    <div class="pt-1 border-t border-slate-200 text-[10px] text-slate-500 leading-tight">
+                                        *Poligon menunjukkan delineasi segmen RT/RW sesuai peta Lampiran II SK 2025. Klik segmen RT/RW untuk detail.
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Overlay Banner Status Tur Aktif -->
+                            <div id="activeTourBanner" class="hidden absolute top-3 left-14 right-3 sm:right-auto z-[400] bg-gov-navy/90 backdrop-blur-md text-white px-3.5 py-2 rounded-xl shadow-lg border border-amber-400/50 flex items-center gap-2.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
+                                <span id="activeTourBannerText" class="text-xs font-bold tracking-wide">Menyoroti Lokasi...</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Strip Daftar Cepat 10 Lokasi (Horizontal Scrollable Pills) -->
+                    <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-gov-navy uppercase tracking-wider">
+                                <i class="fa-solid fa-list-ol text-gov-teal mr-1"></i> Pilih Cepat 10 Lokasi Kumuh (Klik untuk Zoom)
+                            </span>
+                            <span id="filteredCountText" class="text-[11px] font-medium text-slate-500">Menampilkan 10 lokasi</span>
+                        </div>
+                        <div id="locationPillsContainer" class="flex flex-wrap gap-1.5">
+                            <!-- Diisi otomatis via JavaScript -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kolom Kanan (5 Kolom): Panel Informasi Detail Lokasi Aktif -->
+                <div class="lg:col-span-5 xl:col-span-4">
+                    <div id="detailPanelCard" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden h-full flex flex-col">
+                        <!-- Header Panel Detail -->
+                        <div id="detailHeaderBg" class="bg-gradient-to-r from-gov-navy to-gov-blue p-4 text-white">
+                            <div class="flex items-center justify-between gap-2">
+                                <span id="detailBadgeNo" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-gov-navy">
+                                    RINGKASAN KOTA
+                                </span>
+                                <span id="detailBadgePrioritas" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/15 border border-white/25">
+                                    SK No. 600.2/91/2025
+                                </span>
+                            </div>
+                            <h2 id="detailTitle" class="text-lg sm:text-xl font-display font-extrabold mt-2 leading-snug">
+                                Kota Singkawang (10 Lokasi)
+                            </h2>
+                            <p id="detailSubtitle" class="text-xs text-slate-300 mt-0.5 flex items-center gap-1.5">
+                                <i class="fa-solid fa-map-pin text-amber-400"></i>
+                                <span>5 Kecamatan &bull; Provinsi Kalimantan Barat</span>
+                            </p>
+                        </div>
+
+                        <!-- Body Panel Detail -->
+                        <div class="p-4 space-y-4 flex-1 overflow-y-auto">
+                            <!-- Grid Metrik Utama Lokasi -->
+                            <div class="grid grid-cols-3 gap-2">
+                                <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-center">
+                                    <span class="text-[10px] font-bold uppercase text-slate-500 block">Luas Wilayah</span>
+                                    <span id="detailLuas" class="text-base sm:text-lg font-display font-extrabold text-gov-teal">88,14 Ha</span>
+                                </div>
+                                <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-center">
+                                    <span class="text-[10px] font-bold uppercase text-slate-500 block">Penduduk</span>
+                                    <span id="detailJiwa" class="text-base sm:text-lg font-display font-extrabold text-gov-navy">9.156</span>
+                                </div>
+                                <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-center">
+                                    <span class="text-[10px] font-bold uppercase text-slate-500 block">Kepadatan</span>
+                                    <span id="detailKepadatan" class="text-base sm:text-lg font-display font-extrabold text-amber-600">104/Ha</span>
+                                </div>
+                            </div>
+
+                            <!-- Informasi Spasial & Administratif -->
+                            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70 space-y-2 text-xs">
+                                <div class="flex justify-between items-start gap-2">
+                                    <span class="text-slate-500 font-medium shrink-0">Cakupan RT/RW:</span>
+                                    <span id="detailRtRw" class="font-bold text-slate-800 text-right">24 Satuan Lingkungan RT/RW</span>
+                                </div>
+                                <div class="flex justify-between items-center gap-2 border-t border-slate-200/60 pt-1.5">
+                                    <span class="text-slate-500 font-medium">Koordinat Pusat:</span>
+                                    <span id="detailKoordinat" class="font-mono font-semibold text-gov-blue bg-blue-50 px-2 py-0.5 rounded">0.8900° LU, 108.9800° BT</span>
+                                </div>
+                                <div class="flex justify-between items-center gap-2 border-t border-slate-200/60 pt-1.5">
+                                    <span class="text-slate-500 font-medium">Tingkat & Skor Kumuh:</span>
+                                    <span id="detailSkorKumuh" class="font-bold text-sky-700 bg-sky-100 px-2 py-0.5 rounded">Kumuh Ringan (Skor 16–31)</span>
+                                </div>
+                                <div class="flex justify-between items-center gap-2 border-t border-slate-200/60 pt-1.5">
+                                    <span class="text-slate-500 font-medium">Pertimbangan Lain:</span>
+                                    <span id="detailPertimbangan" class="font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded">Bervariasi (Skor 5–15)</span>
+                                </div>
+                                <div class="flex justify-between items-center gap-2 border-t border-slate-200/60 pt-1.5">
+                                    <span class="text-slate-500 font-medium">Legalitas Lahan:</span>
+                                    <span class="font-bold text-emerald-700 flex items-center gap-1">
+                                        <i class="fa-solid fa-circle-check"></i> Legal (100% Sesuai RTRW)
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Catatan Fokus & Kontribusi Luasan -->
+                            <div>
+                                <div class="flex items-center justify-between text-xs mb-1">
+                                    <span class="font-bold text-slate-700">Kontribusi Terhadap Total Kumuh Kota</span>
+                                    <span id="detailPersenText" class="font-extrabold text-gov-teal">100% (88,14 Ha)</span>
+                                </div>
+                                <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                                    <div id="detailPersenBar" class="bg-gradient-to-r from-gov-teal to-amber-500 h-2.5 rounded-full transition-all duration-500" style="width: 100%"></div>
+                                </div>
+                            </div>
+
+                            <!-- Tabel Sub-Segmen RT/RW pada Lokasi Terpilih -->
+                            <div id="detailSegmentsSection">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <h3 class="text-xs font-extrabold text-gov-navy uppercase tracking-wider flex items-center gap-1.5">
+                                        <i class="fa-solid fa-vector-square text-gov-teal"></i>
+                                        <span>Rincian Delineasi Sub-Segmen RT/RW</span>
+                                    </h3>
+                                    <span id="detailSegmentCount" class="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">24 Segmen</span>
+                                </div>
+                                <div id="detailSegmentsList" class="space-y-1.5 max-h-[210px] overflow-y-auto pr-0.5">
+                                    <!-- Diisi otomatis via JS -->
+                                </div>
+                            </div>
+
+                            <!-- 7 Aspek Intervensi Terpadu pada Lokasi -->
+                            <div>
+                                <h3 class="text-xs font-extrabold text-gov-navy uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-helmet-safety text-amber-500"></i>
+                                    <span>7 Aspek Fokus Penanganan Terpadu</span>
+                                </h3>
+                                <div id="detailAspekList" class="grid grid-cols-1 gap-1.5 text-[11px]">
+                                    <!-- Diisi via JS -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Footer Panel Detail -->
+                        <div class="bg-slate-100 px-4 py-2.5 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-600">
+                            <span>Sumber: Lampiran I & II SK Wali Kota 2025</span>
+                            <button onclick="nextLocation()" class="font-bold text-gov-blue hover:text-gov-teal flex items-center gap-1">
+                                <span>Lokasi Berikutnya</span>
+                                <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- TAB 2: INFOGRAFIS & GRAFIK ANALISIS SPASIAL                       -->
+        <!-- ================================================================= -->
+        <div id="section-infografis" class="hidden space-y-5">
+            
+            <!-- Highlight Banner Lokasi Terluas -->
+            <div class="bg-gradient-to-r from-gov-navy via-gov-blue to-teal-900 rounded-2xl p-5 sm:p-6 text-white shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div class="space-y-1.5 max-w-2xl">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-400 text-gov-navy">
+                        <i class="fa-solid fa-star"></i> LOKASI PRIORITAS KONSENTRASI LUASAN TERBESAR
+                    </span>
+                    <h2 class="text-xl sm:text-2xl font-display font-extrabold">
+                        Kawasan Marhaban Pasir Panjang (39,93 Ha)
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                        Mencakup <strong>45,3% dari total luas kumuh</strong> Kota Singkawang dengan populasi <strong>3.358 jiwa</strong> di Kelurahan Sedau, Kecamatan Singkawang Selatan (meliputi 6 satuan RT di RW 009 & RW 010). Penanganan kawasan seluas &ge;10 Ha memerlukan sinergi kewenangan Pemerintah Pusat, Provinsi, dan Kota.
+                    </p>
+                </div>
+                <div class="flex items-center gap-3 shrink-0 bg-white/10 backdrop-blur-sm p-4 rounded-2xl border border-white/20">
+                    <div class="text-center">
+                        <div class="text-3xl font-display font-extrabold text-amber-400">45,3%</div>
+                        <div class="text-[11px] text-slate-200">Porsi Luas Kota</div>
+                    </div>
+                    <div class="h-10 w-px bg-white/20"></div>
+                    <div class="text-center">
+                        <div class="text-3xl font-display font-extrabold text-teal-300">36,7%</div>
+                        <div class="text-[11px] text-slate-200">Porsi Penduduk</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grid Grafik Chart.js -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Grafik Batang Perbandingan Luas & Penduduk 10 Lokasi -->
+                <div class="lg:col-span-8 bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="text-base font-display font-extrabold text-gov-navy">Perbandingan Luas Wilayah (Ha) & Jumlah Penduduk (Jiwa)</h3>
+                            <p class="text-xs text-slate-500">Berdasarkan 10 Lokasi Penetapan SK Wali Kota Singkawang Tahun 2025</p>
+                        </div>
+                        <span class="text-xs font-bold text-gov-teal bg-teal-50 px-2.5 py-1 rounded-lg self-start">Total: 88,14 Ha | 9.156 Jiwa</span>
+                    </div>
+                    <div class="h-[340px] w-full">
+                        <canvas id="chartLocations"></canvas>
+                    </div>
+                </div>
+
+                <!-- Grafik Donut Sebaran per Kecamatan -->
+                <div class="lg:col-span-4 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-base font-display font-extrabold text-gov-navy">Proporsi Luas Kumuh per Kecamatan</h3>
+                        <p class="text-xs text-slate-500 mb-3">Dominasi wilayah Singkawang Selatan (61,7%)</p>
+                    </div>
+                    <div class="h-[240px] w-full flex items-center justify-center">
+                        <canvas id="chartKecamatan"></canvas>
+                    </div>
+                    <div class="mt-3 pt-3 border-t border-slate-100 space-y-1.5 text-xs">
+                        <div class="flex justify-between">
+                            <span class="text-slate-600 font-medium">1. Singkawang Selatan (3 Lokasi)</span>
+                            <span class="font-bold text-gov-navy">54,37 Ha (61,7%)</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-600 font-medium">2. Singkawang Tengah (3 Lokasi)</span>
+                            <span class="font-bold text-gov-navy">15,77 Ha (17,9%)</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-600 font-medium">3. Singkawang Barat (2 Lokasi)</span>
+                            <span class="font-bold text-gov-navy">8,01 Ha (9,1%)</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-600 font-medium">4. Singkawang Timur (1 Lokasi)</span>
+                            <span class="font-bold text-gov-navy">7,56 Ha (8,6%)</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-600 font-medium">5. Singkawang Utara (1 Lokasi)</span>
+                            <span class="font-bold text-gov-navy">2,43 Ha (2,8%)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabel Rekapitulasi Lengkap 10 Lokasi -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-base font-display font-extrabold text-gov-navy">Tabel Rekapitulasi 10 Lokasi Kawasan Kumuh Kota Singkawang</h3>
+                        <p class="text-xs text-slate-500">Klik baris lokasi mana pun untuk langsung melihat titik delineasi pada Peta Animasi</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-gov-navy text-white uppercase tracking-wider text-[11px]">
+                                <th class="py-3 px-4 font-bold">No</th>
+                                <th class="py-3 px-4 font-bold">Nama Lokasi</th>
+                                <th class="py-3 px-4 font-bold">Kelurahan / Kecamatan</th>
+                                <th class="py-3 px-4 font-bold">Cakupan RT/RW</th>
+                                <th class="py-3 px-4 font-bold text-right">Luas (Ha)</th>
+                                <th class="py-3 px-4 font-bold text-right">Penduduk (Jiwa)</th>
+                                <th class="py-3 px-4 font-bold text-right">Kepadatan</th>
+                                <th class="py-3 px-4 font-bold text-center">Pertimbangan Lain</th>
+                                <th class="py-3 px-4 font-bold text-center">Prioritas</th>
+                                <th class="py-3 px-4 font-bold text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rekapTableBody" class="divide-y divide-slate-200">
+                            <!-- Diisi otomatis via JS -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-slate-100 font-extrabold text-gov-navy border-t-2 border-slate-300">
+                                <td colspan="4" class="py-3 px-4 text-right uppercase">Total / Rata-Rata Kota Singkawang</td>
+                                <td class="py-3 px-4 text-right text-gov-teal">88,14 Ha</td>
+                                <td class="py-3 px-4 text-right">9.156 Jiwa</td>
+                                <td class="py-3 px-4 text-right">104 Jiwa/Ha</td>
+                                <td colspan="3" class="py-3 px-4 text-center text-emerald-700">100% Kumuh Ringan &bull; Legal</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- TAB 3: 7 ASPEK PENANGANAN, REGULASI & PERAN POKJA PKP             -->
+        <!-- ================================================================= -->
+        <div id="section-pokja" class="hidden space-y-6">
+            
+            <!-- Bagian A: 7 Aspek Penanganan Kawasan Kumuh -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+                    <div>
+                        <span class="text-xs font-extrabold text-gov-teal uppercase tracking-wider">Permen PUPR No. 14/PRT/M/2018 & Perda Singkawang No. 8/2018</span>
+                        <h2 class="text-lg sm:text-xl font-display font-extrabold text-gov-navy mt-0.5">
+                            7 Aspek Indikator & Arah Intervensi Penanganan Kumuh
+                        </h2>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs">
+                        <span class="px-3 py-1.5 rounded-xl bg-blue-50 text-gov-blue font-bold border border-blue-200">Pencegahan (Pengawasan & Pemberdayaan)</span>
+                        <span class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 font-bold border border-amber-200">Peningkatan Kualitas (Pemugaran/Peremajaan)</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- Aspek 1 -->
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 hover:border-gov-blue transition">
+                        <div class="w-10 h-10 rounded-xl bg-gov-blue text-white flex items-center justify-center text-lg mb-3 shadow-sm">
+                            <i class="fa-solid fa-house-chimney-crack"></i>
+                        </div>
+                        <div class="text-[11px] font-bold text-gov-blue uppercase">Aspek 01</div>
+                        <h3 class="font-display font-extrabold text-slate-900 text-sm mt-0.5">Bangunan Gedung</h3>
+                        <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Penataan ketidakteraturan bangunan, pengendalian kepadatan tinggi, serta peningkatan kualitas struktur & kelayakan hunian (RTLH).</p>
+                    </div>
+
+                    <!-- Aspek 2 -->
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 hover:border-gov-teal transition">
+                        <div class="w-10 h-10 rounded-xl bg-gov-teal text-white flex items-center justify-center text-lg mb-3 shadow-sm">
+                            <i class="fa-solid fa-road"></i>
+                        </div>
+                        <div class="text-[11px] font-bold text-gov-teal uppercase">Aspek 02</div>
+                        <h3 class="font-display font-extrabold text-slate-900 text-sm mt-0.5">Jalan Lingkungan</h3>
+                        <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Peningkatan aksesibilitas jaringan jalan lingkungan/gang permukiman dan perbaikan kualitas perkerasan permukaan jalan.</p>
+                    </div>
+
+                    <!-- Aspek 3 -->
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 hover:border-sky-600 transition">
+                        <div class="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center text-lg mb-3 shadow-sm">
+                            <i class="fa-solid fa-water"></i>
+                        </div>
+                        <div class="text-[11px] font-bold text-sky-600 uppercase">Aspek 03</div>
+                        <h3 class="font-display font-extrabold text-slate-900 text-sm mt-0.5">Drainase Lingkungan</h3>
+                        <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Pembangunan dan normalisasi saluran drainase untuk mencegah genangan banjir serta memastikan konektivitas aliran ke saluran induk.</p>
+                    </div>
+
+                    <!-- Aspek 4 -->
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 hover:border-cyan-600 transition">
+                        <div class="w-10 h-10 rounded-xl bg-cyan-600 text-white flex items-center justify-center text-lg mb-3 shadow-sm">
+                            <i class="fa-solid fa-faucet-drip"></i>
+                        </div>
+                        <div class="text-[11px] font-bold text-cyan-600 uppercase">Aspek 04</div>
+                        <h3 class="font-display font-extrabold text-slate-900 text-sm mt-0.5">Penyediaan Air Minum</h3>
+                        <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Perluasan akses jaringan air bersih perpipaan/non-perpipaan dan pemenuhan standar kualitas serta kecukupan air minum warga.</p>
+                    </div>
+
+                    <!-- Aspek 5 -->
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 hover:border-indigo-600 transition">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-lg mb-3 shadow-sm">
+                            <i class="fa-solid fa-toilet"></i>
+                        </div>
+                        <div class="text-[11px] font-bold text-indigo-600 uppercase">Aspek 05</div>
+                        <h3 class="font-display font-extrabold text-slate-900 text-sm mt-0.5">Pengelolaan Air Limbah</h3>
+                        <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Penyediaan sistem pengelolaan air limbah domestik (SPALD-S / tangki septik komunal & individual) sesuai standar teknis sanitasi.</p>
+                    </div>
+
+                    <!-- Aspek 6 -->
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 hover:border-emerald-600 transition">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg mb-3 shadow-sm">
+                            <i class="fa-solid fa-dumpster"></i>
+                        </div>
+                        <div class="text-[11px] font-bold text-emerald-600 uppercase">Aspek 06</div>
+                        <h3 class="font-display font-extrabold text-slate-900 text-sm mt-0.5">Pengelolaan Persampahan</h3>
+                        <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Pengadaan prasarana pewadahan terpilah, sarana pengumpulan (TPS/TPS3R), serta jadwal pengangkutan sampah secara rutin.</p>
+                    </div>
+
+                    <!-- Aspek 7 -->
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 hover:border-rose-600 transition">
+                        <div class="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center text-lg mb-3 shadow-sm">
+                            <i class="fa-solid fa-fire-extinguisher"></i>
+                        </div>
+                        <div class="text-[11px] font-bold text-rose-600 uppercase">Aspek 07</div>
+                        <h3 class="font-display font-extrabold text-slate-900 text-sm mt-0.5">Proteksi Kebakaran</h3>
+                        <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Penyediaan akses jalan pemadam, hidran/tandon air lingkungan, APAR komunal, dan kesiapsiagaan tanggap darurat masyarakat.</p>
+                    </div>
+
+                    <!-- Kartu Prinsip Pelaksanaan -->
+                    <div class="p-4 rounded-2xl bg-gradient-to-br from-gov-navy to-gov-blue text-white flex flex-col justify-between shadow-sm">
+                        <div>
+                            <div class="text-[11px] font-bold text-amber-400 uppercase">Arah Kebijakan 2026</div>
+                            <h3 class="font-display font-extrabold text-base mt-1">Konvergensi Lintas-OPD</h3>
+                            <p class="text-xs text-slate-200 mt-2 leading-relaxed">
+                                Keberhasilan diukur dari <strong>perubahan kondisi lapangan dan berkurangnya luasan kumuh (Ha)</strong> secara terukur, bukan sekadar serapan anggaran.
+                            </p>
+                        </div>
+                        <div class="mt-3 pt-2 border-t border-white/15 text-[11px] text-teal-300 font-semibold">
+                            <i class="fa-solid fa-scale-balanced mr-1"></i> Selaras Permenko Infra No. 7 Tahun 2026
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bagian B: Peran POKJA PKP & Rencana Tindak Lanjut 2027 -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <!-- Kolom 1: 4 Bidang POKJA PKP (SK Wali Kota 600/316/DISPERKIMTA Tahun 2023) -->
+                <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-4">
+                    <div>
+                        <span class="text-xs font-extrabold text-gov-blue uppercase tracking-wider">Simpul Koordinasi Lintas Sektor</span>
+                        <h3 class="text-lg font-display font-extrabold text-gov-navy mt-0.5">4 Bidang POKJA PKP Kota Singkawang</h3>
+                        <p class="text-xs text-slate-500">Memastikan "Siapa berbuat apa, di lokasi mana, kapan, dengan sumber dana apa, dan hasil apa"</p>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-100">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-xs text-gov-navy">1. Bidang Kebijakan & Strategi</span>
+                                <span class="text-[11px] font-semibold bg-white px-2 py-0.5 rounded text-gov-blue border border-blue-200">Bappeda + Bag. Hukum</span>
+                            </div>
+                            <p class="text-xs text-slate-600 mt-1">Sinkronisasi target, kebijakan, program & pendanaan serta integrasi ke dalam dokumen perencanaan daerah.</p>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-teal-50/70 border border-teal-100">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-xs text-gov-navy">2. Bidang Teknis Perumahan & Permukiman</span>
+                                <span class="text-[11px] font-semibold bg-white px-2 py-0.5 rounded text-gov-teal border border-teal-200">Disperkimta, PUPR, DLH, Dinkes</span>
+                            </div>
+                            <p class="text-xs text-slate-600 mt-1">Validasi kebutuhan teknis dan paket kegiatan jalan, drainase, air minum, air limbah, sampah, bangunan & proteksi kebakaran.</p>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-100">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-xs text-gov-navy">3. Bidang Pemantauan & Evaluasi</span>
+                                <span class="text-[11px] font-semibold bg-white px-2 py-0.5 rounded text-amber-800 border border-amber-200">Bappeda + Disperkimta</span>
+                            </div>
+                            <p class="text-xs text-slate-600 mt-1">Penetapan baseline, indikator keluaran/hasil, pemantauan progres fisik dan pengukuran pengurangan luasan kumuh.</p>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-xs text-gov-navy">4. Bidang Kelembagaan, Kemitraan & Informasi</span>
+                                <span class="text-[11px] font-semibold bg-white px-2 py-0.5 rounded text-indigo-800 border border-indigo-200">Bappeda + Setda + Mitra</span>
+                            </div>
+                            <p class="text-xs text-slate-600 mt-1">Koordinasi masyarakat, kelurahan, dunia usaha (CSR), perguruan tinggi, serta publikasi dan pengelolaan informasi spasial.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kolom 2: Rencana Tindak Lanjut Tahun 2027 -->
+                <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-4">
+                    <div>
+                        <span class="text-xs font-extrabold text-amber-600 uppercase tracking-wider">Agenda Kerja Strategis</span>
+                        <h3 class="text-lg font-display font-extrabold text-gov-navy mt-0.5">5 Pilar Rencana Tindak Lanjut 2027</h3>
+                        <p class="text-xs text-slate-500">Hasil evaluasi dokumen & sinkronisasi kebijakan Permenko Infra No. 7 Tahun 2026</p>
+                    </div>
+
+                    <div class="space-y-2.5 text-xs">
+                        <div class="flex gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/50">
+                            <div class="w-7 h-7 rounded-lg bg-gov-navy text-amber-400 font-extrabold flex items-center justify-center shrink-0">I</div>
+                            <div>
+                                <h4 class="font-bold text-slate-900">Pembaruan Kelembagaan POKJA PKP</h4>
+                                <p class="text-slate-600 mt-0.5">Perbarui SK POKJA PKP 2027 menyesuaikan nomenklatur OPD terkini, penanggung jawab, dan mekanisme rapat berkala.</p>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/50">
+                            <div class="w-7 h-7 rounded-lg bg-gov-navy text-amber-400 font-extrabold flex items-center justify-center shrink-0">II</div>
+                            <div>
+                                <h4 class="font-bold text-slate-900">Evaluasi & Pembaruan RP2KPKP</h4>
+                                <p class="text-slate-600 mt-0.5">Evaluasi capaian RP2KPKP 2021–2025 (Perwali 40/2022) dan susun rencana aksi 2027–2029 yang terhubung dengan RPJMD/RKPD.</p>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/50">
+                            <div class="w-7 h-7 rounded-lg bg-gov-navy text-amber-400 font-extrabold flex items-center justify-center shrink-0">III</div>
+                            <div>
+                                <h4 class="font-bold text-slate-900">Verifikasi Data Spasial & By-Name/By-Address</h4>
+                                <p class="text-slate-600 mt-0.5">Verifikasi ulang 10 lokasi, pemutakhiran delineasi GIS, indikator 7 aspek kumuh, dan data rumah/KK.</p>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/50">
+                            <div class="w-7 h-7 rounded-lg bg-gov-navy text-amber-400 font-extrabold flex items-center justify-center shrink-0">IV</div>
+                            <div>
+                                <h4 class="font-bold text-slate-900">Konvergensi Paket Intervensi & Pendanaan</h4>
+                                <p class="text-slate-600 mt-0.5">Sinkronkan APBD Kota, APBD Provinsi, APBN/DAK, CSR dunia usaha, dan swadaya masyarakat per lokasi prioritas.</p>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/50">
+                            <div class="w-7 h-7 rounded-lg bg-gov-navy text-amber-400 font-extrabold flex items-center justify-center shrink-0">V</div>
+                            <div>
+                                <h4 class="font-bold text-slate-900">Dashboard Monev & Dokumentasi Before–After</h4>
+                                <p class="text-slate-600 mt-0.5">Pelaporan berkala capaian output/outcome dan validasi pengurangan luasan kumuh di lapangan.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer Resmi -->
+    <footer class="bg-gov-navy text-slate-300 border-t border-slate-800 py-5 text-xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div>
+                <span class="font-bold text-white">PEMERINTAH KOTA SINGKAWANG</span> &bull; Dinas Perumahan, Permukiman dan Pertanahan (DISPERKIMTA)
+            </div>
+            <div class="text-slate-400 text-[11px]">
+                Sumber Data: SK Wali Kota Singkawang No. 600.2/91/DN-04.KIM Tahun 2025 &amp; Rakor Penanganan Kumuh 2026
+            </div>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- SCRIPT LOGIKA DATA, PETA LEAFLET ANIMASI, FILTER & CHART.JS           -->
+    <!-- ===================================================================== -->
+    <script>
+        // 1. DATASET LENGKAP 10 LOKASI & 24 SUB-DELINEASI POLIGON RT/RW (LAMPIRAN I & II SK WALI KOTA 2025)
+        const slumLocations = [
+            {
+                id: 1,
+                name: "Raya Sedau",
+                kelurahan: "Sedau",
+                kecamatan: "Singkawang Selatan",
+                luas: 12.25,
+                jiwa: 1376,
+                kepadatan: 112,
+                rtrw: "RT 032, RT 033, RT 035, RT 038 / RW 006",
+                lat: 0.8656,
+                lng: 108.9313,
+                zoom: 16,
+                skorKumuh: "21–29 (Kumuh Ringan)",
+                pertimbangan: "Tinggi (Skor 11)",
+                prioritas: "C1/3",
+                legalitas: "Legal",
+                segments: [
+                    {
+                        code: "RT 032 - RW 006",
+                        luas: 3.21,
+                        jiwa: 320,
+                        kepadatan: 100,
+                        nilaiKumuh: 27,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 11,
+                        tingkatPertimbangan: "Tinggi",
+                        prioritas: "C1/3",
+                        color: "#0D9488",
+                        coords: [
+                            [0.8685, 108.9324], [0.8689, 108.9333], [0.8678, 108.9341],
+                            [0.8669, 108.9335], [0.8667, 108.9324], [0.8676, 108.9319]
+                        ]
+                    },
+                    {
+                        code: "RT 033 - RW 006",
+                        luas: 2.85,
+                        jiwa: 301,
+                        kepadatan: 106,
+                        nilaiKumuh: 29,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 11,
+                        tingkatPertimbangan: "Tinggi",
+                        prioritas: "C1/3",
+                        color: "#2DD4BF",
+                        coords: [
+                            [0.8676, 108.9319], [0.8667, 108.9324], [0.8669, 108.9335],
+                            [0.8659, 108.9330], [0.8658, 108.9316], [0.8666, 108.9311]
+                        ]
+                    },
+                    {
+                        code: "RT 035 - RW 006",
+                        luas: 4.19,
+                        jiwa: 491,
+                        kepadatan: 117,
+                        nilaiKumuh: 29,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 11,
+                        tingkatPertimbangan: "Tinggi",
+                        prioritas: "C1/3",
+                        color: "#14B8A6",
+                        coords: [
+                            [0.8666, 108.9311], [0.8658, 108.9316], [0.8659, 108.9330],
+                            [0.8644, 108.9323], [0.8641, 108.9306], [0.8653, 108.9302]
+                        ]
+                    },
+                    {
+                        code: "RT 038 - RW 006",
+                        luas: 2.00,
+                        jiwa: 264,
+                        kepadatan: 132,
+                        nilaiKumuh: 21,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 11,
+                        tingkatPertimbangan: "Tinggi",
+                        prioritas: "C1/3",
+                        color: "#5EEAD4",
+                        coords: [
+                            [0.8653, 108.9302], [0.8641, 108.9306], [0.8644, 108.9323],
+                            [0.8628, 108.9311], [0.8626, 108.9288], [0.8639, 108.9291]
+                        ]
+                    }
+                ],
+                aspekFokus: [
+                    "Peningkatan kualitas jalan lingkungan & konektivitas akses menuju Jalan Raya Sedau.",
+                    "Normalisasi saluran drainase lingkungan untuk mencegah genangan pasang/hujan.",
+                    "Perbaikan kualitas hunian tidak layak huni (RTLH) dan keteraturan bangunan.",
+                    "Optimalisasi layanan air minum, sanitasi (SPALD-S), serta pengelolaan persampahan."
+                ]
+            },
+            {
+                id: 2,
+                name: "Marhaban Pasir Panjang",
+                kelurahan: "Sedau",
+                kecamatan: "Singkawang Selatan",
+                luas: 39.93,
+                jiwa: 3358,
+                kepadatan: 84,
+                rtrw: "RT 055, RT 056, RT 058, RT 059 (RW 009) & RT 061, RT 063 (RW 010)",
+                lat: 0.8285,
+                lng: 108.9125,
+                zoom: 15,
+                skorKumuh: "22–31 (Kumuh Ringan)",
+                pertimbangan: "Sedang (Skor 9)",
+                prioritas: "C3/6",
+                legalitas: "Legal",
+                segments: [
+                    {
+                        code: "RT 063 - RW 010",
+                        luas: 7.96,
+                        jiwa: 622,
+                        kepadatan: 78,
+                        nilaiKumuh: 28,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 9,
+                        tingkatPertimbangan: "Sedang",
+                        prioritas: "C3/6",
+                        color: "#FDE68A",
+                        coords: [
+                            [0.8336, 108.9012], [0.8342, 108.9045], [0.8315, 108.9052],
+                            [0.8295, 108.9036], [0.8302, 108.9008], [0.8322, 108.9005]
+                        ]
+                    },
+                    {
+                        code: "RT 061 - RW 010",
+                        luas: 9.11,
+                        jiwa: 742,
+                        kepadatan: 81,
+                        nilaiKumuh: 27,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 9,
+                        tingkatPertimbangan: "Sedang",
+                        prioritas: "C3/6",
+                        color: "#FCD34D",
+                        coords: [
+                            [0.8342, 108.9045], [0.8355, 108.9098], [0.8332, 108.9106],
+                            [0.8312, 108.9082], [0.8315, 108.9052]
+                        ]
+                    },
+                    {
+                        code: "RT 055 - RW 009",
+                        luas: 7.46,
+                        jiwa: 551,
+                        kepadatan: 74,
+                        nilaiKumuh: 31,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 9,
+                        tingkatPertimbangan: "Sedang",
+                        prioritas: "C3/6",
+                        color: "#D97706",
+                        coords: [
+                            [0.8355, 108.9098], [0.8358, 108.9142], [0.8328, 108.9154],
+                            [0.8322, 108.9118], [0.8332, 108.9106]
+                        ]
+                    },
+                    {
+                        code: "RT 056 - RW 009",
+                        luas: 4.56,
+                        jiwa: 499,
+                        kepadatan: 109,
+                        nilaiKumuh: 28,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 9,
+                        tingkatPertimbangan: "Sedang",
+                        prioritas: "C3/6",
+                        color: "#FBBF24",
+                        coords: [
+                            [0.8328, 108.9154], [0.8318, 108.9168], [0.8275, 108.9165],
+                            [0.8268, 108.9138], [0.8305, 108.9135]
+                        ]
+                    },
+                    {
+                        code: "RT 058 - RW 009",
+                        luas: 7.10,
+                        jiwa: 716,
+                        kepadatan: 101,
+                        nilaiKumuh: 22,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 9,
+                        tingkatPertimbangan: "Sedang",
+                        prioritas: "C3/6",
+                        color: "#FEF08A",
+                        coords: [
+                            [0.8275, 108.9165], [0.8262, 108.9188], [0.8225, 108.9195],
+                            [0.8220, 108.9172], [0.8255, 108.9152]
+                        ]
+                    },
+                    {
+                        code: "RT 059 - RW 009",
+                        luas: 3.74,
+                        jiwa: 228,
+                        kepadatan: 61,
+                        nilaiKumuh: 27,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 9,
+                        tingkatPertimbangan: "Sedang",
+                        prioritas: "C3/6",
+                        color: "#F59E0B",
+                        coords: [
+                            [0.8225, 108.9195], [0.8214, 108.9212], [0.8185, 108.9224],
+                            [0.8180, 108.9206], [0.8210, 108.9182]
+                        ]
+                    }
+                ],
+                aspekFokus: [
+                    "Kawasan kumuh terluas (45,3% total kota) — memerlukan kolaborasi Pusat, Provinsi & Kota.",
+                    "Pembangunan jaringan jalan lingkungan penghubung antar-RT di RW 009 dan RW 010.",
+                    "Sistem drainase kawasan terpadu dan penyediaan sarana pengelolaan air limbah domestik.",
+                    "Peningkatan akses air bersih perpipaan, TPS3R, dan proteksi kebakaran permukiman."
+                ]
+            },
+            {
+                id: 3,
+                name: "Demang Akub",
+                kelurahan: "Sungai Rasau",
+                kecamatan: "Singkawang Utara",
+                luas: 2.43,
+                jiwa: 286,
+                kepadatan: 118,
+                rtrw: "RT 004, RT 005, RT 006 / RW 002",
+                lat: 0.9595,
+                lng: 109.0217,
+                zoom: 17,
+                skorKumuh: "18–21 (Kumuh Ringan)",
+                pertimbangan: "Tinggi (Skor 11)",
+                prioritas: "C1/3",
+                legalitas: "Legal",
+                segments: [
+                    {
+                        code: "RT 004 - RW 002",
+                        luas: 1.00,
+                        jiwa: 113,
+                        kepadatan: 113,
+                        nilaiKumuh: 21,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 11,
+                        tingkatPertimbangan: "Tinggi",
+                        prioritas: "C1/3",
+                        color: "#E11D48",
+                        coords: [
+                            [0.9608, 109.0214], [0.9607, 109.0226], [0.9598, 109.0225], [0.9598, 109.0213]
+                        ]
+                    },
+                    {
+                        code: "RT 005 - RW 002",
+                        luas: 0.55,
+                        jiwa: 52,
+                        kepadatan: 95,
+                        nilaiKumuh: 21,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 11,
+                        tingkatPertimbangan: "Tinggi",
+                        prioritas: "C1/3",
+                        color: "#FB7185",
+                        coords: [
+                            [0.9598, 109.0209], [0.9598, 109.0218], [0.9587, 109.0217], [0.9587, 109.0208]
+                        ]
+                    },
+                    {
+                        code: "RT 006 - RW 002",
+                        luas: 0.88,
+                        jiwa: 121,
+                        kepadatan: 138,
+                        nilaiKumuh: 18,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 11,
+                        tingkatPertimbangan: "Tinggi",
+                        prioritas: "C1/3",
+                        color: "#FDA4AF",
+                        coords: [
+                            [0.9598, 109.0218], [0.9598, 109.0227], [0.9586, 109.0225], [0.9587, 109.0217]
+                        ]
+                    }
+                ],
+                aspekFokus: [
+                    "Peningkatan kualitas jalan lingkungan permukiman di koridor Sungai Rasau.",
+                    "Perbaikan saluran drainase tersier agar terhubung lancar ke badan air.",
+                    "Penyediaan sarana pewadahan & pengangkutan persampahan lingkungan.",
+                    "Peningkatan akses air minum aman dan tangki septik standar kesehatan."
+                ]
+            },
+            {
+                id: 4,
+                name: "Padat Karya",
+                kelurahan: "Sungai Wie",
+                kecamatan: "Singkawang Tengah",
+                luas: 9.51,
+                jiwa: 1223,
+                kepadatan: 129,
+                rtrw: "RT 005, RT 007, RT 008 / RW 002",
+                lat: 0.9296,
+                lng: 108.9877,
+                zoom: 16,
+                skorKumuh: "19–24 (Kumuh Ringan)",
+                pertimbangan: "Sedang (Skor 9)",
+                prioritas: "C3/6",
+                legalitas: "Legal",
+                segments: [
+                    {
+                        code: "RT 008 - RW 002",
+                        luas: 4.90,
+                        jiwa: 464,
+                        kepadatan: 95,
+                        nilaiKumuh: 19,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 9,
+                        tingkatPertimbangan: "Sedang",
+                        prioritas: "C3/6",
+                        color: "#EAB308",
+                        coords: [
+                            [0.9308, 108.9830], [0.9312, 108.9866], [0.9288, 108.9868],
+                            [0.9282, 108.9845], [0.9294, 108.9826]
+                        ]
+                    },
+                    {
+                        code: "RT 005 - RW 002",
+                        luas: 1.95,
+                        jiwa: 211,
+                        kepadatan: 108,
+                        nilaiKumuh: 19,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 9,
+                        tingkatPertimbangan: "Sedang",
+                        prioritas: "C3/6",
+                        color: "#FACC15",
+                        coords: [
+                            [0.9312, 108.9866], [0.9315, 108.9906], [0.9301, 108.9912],
+                            [0.9298, 108.9868]
+                        ]
+                    },
+                    {
+                        code: "RT 007 - RW 002",
+                        luas: 2.66,
+                        jiwa: 548,
+                        kepadatan: 206,
+                        nilaiKumuh: 24,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 9,
+                        tingkatPertimbangan: "Sedang",
+                        prioritas: "C3/6",
+                        color: "#FEF08A",
+                        coords: [
+                            [0.9298, 108.9868], [0.9301, 108.9904], [0.9278, 108.9896],
+                            [0.9281, 108.9874]
+                        ]
+                    }
+                ],
+                aspekFokus: [
+                    "Penataan keteraturan dan kepadatan bangunan gedung pada zona padat penduduk.",
+                    "Rehabilitasi jalan lingkungan dan saluran drainase permukiman Sungai Wie.",
+                    "Penguatan layanan air bersih, sanitasi komunal, dan sistem persampahan terpilah.",
+                    "Penyediaan APAR lingkungan dan akses kendaraan pemadam kebakaran."
+                ]
+            },
+            {
+                id: 5,
+                name: "Sibohe",
+                kelurahan: "Pajintan",
+                kecamatan: "Singkawang Timur",
+                luas: 7.56,
+                jiwa: 942,
+                kepadatan: 125,
+                rtrw: "RT 004, RT 005 / RW 002",
+                lat: 0.8753,
+                lng: 109.0378,
+                zoom: 16,
+                skorKumuh: "20–21 (Kumuh Ringan)",
+                pertimbangan: "Tinggi (Skor 11)",
+                prioritas: "C1/3",
+                legalitas: "Legal",
+                segments: [
+                    {
+                        code: "RT 005 - RW 002",
+                        luas: 3.97,
+                        jiwa: 596,
+                        kepadatan: 150,
+                        nilaiKumuh: 21,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 11,
+                        tingkatPertimbangan: "Tinggi",
+                        prioritas: "C1/3",
+                        color: "#7DD3FC",
+                        coords: [
+                            [0.8806, 109.0352], [0.8802, 109.0368], [0.8764, 109.0382],
+                            [0.8758, 109.0368], [0.8785, 109.0354]
+                        ]
+                    },
+                    {
+                        code: "RT 004 - RW 002",
+                        luas: 3.59,
+                        jiwa: 346,
+                        kepadatan: 96,
+                        nilaiKumuh: 20,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 11,
+                        tingkatPertimbangan: "Tinggi",
+                        prioritas: "C1/3",
+                        color: "#0284C7",
+                        coords: [
+                            [0.8764, 109.0382], [0.8742, 109.0398], [0.8705, 109.0392],
+                            [0.8708, 109.0382], [0.8738, 109.0378], [0.8758, 109.0368]
+                        ]
+                    }
+                ],
+                aspekFokus: [
+                    "Peningkatan kualitas permukaan jalan lingkungan memanjang di koridor Sibohe.",
+                    "Pembangunan saluran drainase lingkungan untuk mengendalikan limpasan air permukaan.",
+                    "Perbaikan rumah tidak layak huni dan peningkatan akses air minum layak.",
+                    "Pemberdayaan masyarakat dalam pemeliharaan prasarana sanitasi & persampahan."
+                ]
+            },
+            {
+                id: 6,
+                name: "Sedau",
+                kelurahan: "Sedau",
+                kecamatan: "Singkawang Selatan",
+                luas: 2.19,
+                jiwa: 280,
+                kepadatan: 128,
+                rtrw: "RT 039 / RW 007",
+                lat: 0.8643,
+                lng: 108.9057,
+                zoom: 17,
+                skorKumuh: "18 (Kumuh Ringan)",
+                pertimbangan: "Sedang (Skor 9)",
+                prioritas: "C3/6",
+                legalitas: "Legal",
+                segments: [
+                    {
+                        code: "RT 039 - RW 007",
+                        luas: 2.19,
+                        jiwa: 280,
+                        kepadatan: 128,
+                        nilaiKumuh: 18,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 9,
+                        tingkatPertimbangan: "Sedang",
+                        prioritas: "C3/6",
+                        color: "#0EA5E9",
+                        coords: [
+                            [0.8652, 108.9052], [0.8648, 108.9068], [0.8640, 108.9066],
+                            [0.8633, 108.9058], [0.8639, 108.9044], [0.8646, 108.9047]
+                        ]
+                    }
+                ],
+                aspekFokus: [
+                    "Peningkatan perkerasan jalan lingkungan RT 039 / RW 007.",
+                    "Normalisasi drainase lingkungan dan pengendalian genangan lokal.",
+                    "Peningkatan akses air limbah domestik layak dan pengelolaan sampah rumah tangga.",
+                    "Pencegahan tumbuhnya kekumuhan baru melalui pengawasan tata bangunan."
+                ]
+            },
+            {
+                id: 7,
+                name: "Pasiran",
+                kelurahan: "Pasiran",
+                kecamatan: "Singkawang Barat",
+                luas: 2.53,
+                jiwa: 310,
+                kepadatan: 123,
+                rtrw: "RT 011 / RW 004",
+                lat: 0.9039,
+                lng: 108.9909,
+                zoom: 17,
+                skorKumuh: "26 (Kumuh Ringan)",
+                pertimbangan: "Tinggi (Skor 13)",
+                prioritas: "C1/3",
+                legalitas: "Legal",
+                segments: [
+                    {
+                        code: "RT 011 - RW 004",
+                        luas: 2.53,
+                        jiwa: 310,
+                        kepadatan: 123,
+                        nilaiKumuh: 26,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 13,
+                        tingkatPertimbangan: "Tinggi",
+                        prioritas: "C1/3",
+                        color: "#84CC16",
+                        coords: [
+                            [0.9051, 108.9896], [0.9046, 108.9912], [0.9038, 108.9924],
+                            [0.9029, 108.9919], [0.9033, 108.9904], [0.9026, 108.9899], [0.9036, 108.9893]
+                        ]
+                    }
+                ],
+                aspekFokus: [
+                    "Kawasan perkotaan strategis — prioritas penataan keteraturan & kualitas bangunan.",
+                    "Perbaikan drainase perkotaan dan peningkatan kualitas jalan gang permukiman.",
+                    "Optimalisasi layanan air limbah domestik, persampahan, dan hidran/APAR kebakaran.",
+                    "Dukungan penuh peremajaan prasarana dasar perkotaan Singkawang Barat."
+                ]
+            },
+            {
+                id: 8,
+                name: "Tengah",
+                kelurahan: "Jawa",
+                kecamatan: "Singkawang Tengah",
+                luas: 1.10,
+                jiwa: 156,
+                kepadatan: 142,
+                rtrw: "RT 007 / RW 003",
+                lat: 0.9148,
+                lng: 108.9886,
+                zoom: 18,
+                skorKumuh: "18 (Kumuh Ringan)",
+                pertimbangan: "Tinggi (Skor 15)",
+                prioritas: "C1/3",
+                legalitas: "Legal",
+                segments: [
+                    {
+                        code: "RT 007 - RW 003",
+                        luas: 1.10,
+                        jiwa: 156,
+                        kepadatan: 142,
+                        nilaiKumuh: 18,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 15,
+                        tingkatPertimbangan: "Tinggi",
+                        prioritas: "C1/3",
+                        color: "#A855F7",
+                        coords: [
+                            [0.9154, 108.9877], [0.9156, 108.9889], [0.9147, 108.9896],
+                            [0.9141, 108.9891], [0.9146, 108.9881], [0.9150, 108.9875]
+                        ]
+                    }
+                ],
+                aspekFokus: [
+                    "Kepadatan tertinggi (142 jiwa/Ha) dengan nilai pertimbangan lain tertinggi (15).",
+                    "Proteksi kebakaran kawasan padat (APAR, akses jalur evakuasi, sumber air).",
+                    "Penataan drainase tertutup/terbuka dan peningkatan kualitas jalan lingkungan.",
+                    "Pengelolaan sanitasi komunal dan persampahan perkotaan."
+                ]
+            },
+            {
+                id: 9,
+                name: "Kuala",
+                kelurahan: "Kuala",
+                kecamatan: "Singkawang Barat",
+                luas: 5.48,
+                jiwa: 578,
+                kepadatan: 105,
+                rtrw: "RT 005 / RW 003 & RT 007 / RW 002",
+                lat: 0.9188,
+                lng: 108.9722,
+                zoom: 16,
+                skorKumuh: "18–21 (Kumuh Ringan)",
+                pertimbangan: "Tinggi (Skor 11)",
+                prioritas: "C1/3",
+                legalitas: "Legal",
+                segments: [
+                    {
+                        code: "RT 007 - RW 002",
+                        luas: 1.83,
+                        jiwa: 259,
+                        kepadatan: 142,
+                        nilaiKumuh: 21,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 11,
+                        tingkatPertimbangan: "Tinggi",
+                        prioritas: "C1/3",
+                        color: "#FDBA74",
+                        coords: [
+                            [0.9195, 108.9692], [0.9199, 108.9718], [0.9191, 108.9719], [0.9189, 108.9693]
+                        ]
+                    },
+                    {
+                        code: "RT 005 - RW 003",
+                        luas: 3.65,
+                        jiwa: 319,
+                        kepadatan: 87,
+                        nilaiKumuh: 18,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 11,
+                        tingkatPertimbangan: "Tinggi",
+                        prioritas: "C1/3",
+                        color: "#EA580C",
+                        coords: [
+                            [0.9199, 108.9718], [0.9196, 108.9756], [0.9182, 108.9762],
+                            [0.9186, 108.9732], [0.9191, 108.9719]
+                        ]
+                    }
+                ],
+                aspekFokus: [
+                    "Kawasan tepian sungai/pesisir Kuala — penataan bangunan & sempadan sungai.",
+                    "Peningkatan jalan lingkungan/titian serta drainase pengendali rob & hujan.",
+                    "Sistem pengelolaan air limbah domestik ramah lingkungan dan tempat sampah terpilah.",
+                    "Pemenuhan akses air bersih dan sarana proteksi kebakaran kawasan tepi air."
+                ]
+            },
+            {
+                id: 10,
+                name: "Rawasari",
+                kelurahan: "Roban",
+                kecamatan: "Singkawang Tengah",
+                luas: 5.16,
+                jiwa: 647,
+                kepadatan: 125,
+                rtrw: "RT 001 & RT 003 / RW 001",
+                lat: 0.9119,
+                lng: 109.0023,
+                zoom: 17,
+                skorKumuh: "16–21 (Kumuh Ringan)",
+                pertimbangan: "Rendah (Skor 5)",
+                prioritas: "C5/9",
+                legalitas: "Legal",
+                segments: [
+                    {
+                        code: "RT 001 - RW 001",
+                        luas: 1.76,
+                        jiwa: 103,
+                        kepadatan: 59,
+                        nilaiKumuh: 16,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 5,
+                        tingkatPertimbangan: "Rendah",
+                        prioritas: "C5/9",
+                        color: "#16A34A",
+                        coords: [
+                            [0.9127, 109.0006], [0.9129, 109.0019], [0.9115, 109.0014], [0.9116, 109.0002]
+                        ]
+                    },
+                    {
+                        code: "RT 003 - RW 001",
+                        luas: 3.40,
+                        jiwa: 466,
+                        kepadatan: 137,
+                        nilaiKumuh: 21,
+                        tingkatKumuh: "Kumuh Ringan",
+                        nilaiPertimbangan: 5,
+                        tingkatPertimbangan: "Rendah",
+                        prioritas: "C5/9",
+                        color: "#86EFAC",
+                        coords: [
+                            [0.9129, 109.0019], [0.9124, 109.0038], [0.9108, 109.0028], [0.9115, 109.0014]
+                        ]
+                    }
+                ],
+                aspekFokus: [
+                    "Pemugaran dan peningkatan kualitas jalan lingkungan serta saluran drainase RT 001 & 003.",
+                    "Peningkatan akses air minum perpipaan dan perbaikan tangki septik individu.",
+                    "Penguatan swadaya masyarakat dalam pengelolaan sampah dan kebersihan lingkungan.",
+                    "Pengendalian kepadatan bangunan agar tidak meluas ke lahan sekitar."
+                ]
+            }
+        ];
+
+        // 2. STATE APLIKASI & TOGGLE LAYER
+        let map;
+        let esriLayer, osmLayer;
+        let markersLayerGroup = L.layerGroup();
+        let polygonsLayerGroup = L.layerGroup();
+        let labelsLayerGroup = L.layerGroup();
+        let markerMap = {};
+        let locationBoundsMap = {};
+        let segmentPolygonMap = {};
+        let filteredLocations = [...slumLocations];
+        let activeLocationId = null;
+        let activeSegmentCode = null;
+        let isAutoPlaying = false;
+        let tourInterval = null;
+        let segmentCycleInterval = null;
+        let currentTourIndex = -1;
+
+        const layerVisibility = {
+            polygons: true,
+            subsegments: true,
+            labels: true,
+            radar: true
+        };
+
+        // Warna berdasarkan prioritas
+        function getPriorityStyle(prioritas) {
+            if (prioritas === 'C1/3') {
+                return { hex: '#E11D48', bgClass: 'bg-rose-600', badgeClass: 'bg-rose-100 text-rose-800 border-rose-200', label: 'Tinggi (C1/3)' };
+            } else if (prioritas === 'C3/6') {
+                return { hex: '#D97706', bgClass: 'bg-amber-500', badgeClass: 'bg-amber-100 text-amber-800 border-amber-200', label: 'Sedang (C3/6)' };
+            } else {
+                return { hex: '#0D9488', bgClass: 'bg-teal-600', badgeClass: 'bg-teal-100 text-teal-800 border-teal-200', label: 'Rendah (C5/9)' };
+            }
+        }
+
+        // 3. INISIALISASI PETA LEAFLET
+        function initMap() {
+            map = L.map('slumMap', {
+                center: [0.892, 108.975],
+                zoom: 12,
+                zoomControl: true
+            });
+
+            // Tile Layer 1: Esri World Imagery (Citra Satelit Tajam) + Label Batas/Jalan Esri
+            const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri &mdash; Citra Satelit Resolusi Tinggi | DISPERKIMTA Kota Singkawang',
+                maxZoom: 19
+            });
+
+            const esriLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 19,
+                opacity: 0.85
+            });
+
+            esriLayer = L.layerGroup([esriSat, esriLabels]);
+
+            // Tile Layer 2: OpenStreetMap
+            osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors | DISPERKIMTA Kota Singkawang',
+                maxZoom: 19
+            });
+
+            esriLayer.addTo(map);
+            polygonsLayerGroup.addTo(map);
+            labelsLayerGroup.addTo(map);
+            markersLayerGroup.addTo(map);
+
+            renderMapFeatures();
+            renderLocationPills();
+            renderRekapTable();
+            updateDetailPanel(null);
+        }
+
+        // Toggle Kontrol Layer Delineasi
+        function toggleLayerOption(key) {
+            layerVisibility[key] = !layerVisibility[key];
+            const btn = document.getElementById(`toggleBtn-${key}`);
+            const icon = btn.querySelector('i');
+
+            if (layerVisibility[key]) {
+                btn.classList.remove('opacity-50', 'bg-slate-100', 'text-slate-500', 'border-slate-300');
+                icon.className = 'fa-solid fa-check-square';
+                if (key === 'polygons') btn.classList.add('bg-teal-50', 'text-gov-teal', 'border-teal-300');
+                if (key === 'subsegments') btn.classList.add('bg-amber-50', 'text-amber-800', 'border-amber-300');
+                if (key === 'labels') btn.classList.add('bg-blue-50', 'text-gov-blue', 'border-blue-300');
+                if (key === 'radar') btn.classList.add('bg-rose-50', 'text-rose-700', 'border-rose-300');
+            } else {
+                btn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-500 border border-slate-300 opacity-60 transition';
+                icon.className = 'fa-regular fa-square';
+            }
+
+            renderMapFeatures();
+        }
+
+        // Toggle Basemap (Satelit vs OSM)
+        function setBasemap(type) {
+            const btnEsri = document.getElementById('btnBaseEsri');
+            const btnOsm = document.getElementById('btnBaseOsm');
+
+            if (type === 'esri') {
+                if (map.hasLayer(osmLayer)) map.removeLayer(osmLayer);
+                if (!map.hasLayer(esriLayer)) esriLayer.addTo(map);
+                btnEsri.className = "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-gov-blue text-white shadow-sm transition";
+                btnOsm.className = "px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
+            } else {
+                if (map.hasLayer(esriLayer)) map.removeLayer(esriLayer);
+                if (!map.hasLayer(osmLayer)) osmLayer.addTo(map);
+                btnOsm.className = "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-gov-blue text-white shadow-sm transition";
+                btnEsri.className = "px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
+            }
+        }
+
+        // Membuat Custom DivIcon dengan efek Radar Pulse jika aktif
+        function createCustomMarkerIcon(loc, isActive) {
+            const style = getPriorityStyle(loc.prioritas);
+            const showRadar = isActive && layerVisibility.radar;
+            const pulseHtml = showRadar ? `
+                <div class="radar-ring"></div>
+                <div class="radar-ring-delayed"></div>
+            ` : '';
+
+            return L.divIcon({
+                className: 'custom-div-icon',
+                html: `
+                    <div class="radar-pulse-container" style="width: 34px; height: 34px;">
+                        ${pulseHtml}
+                        <div class="custom-pin ${style.bgClass} ${isActive ? 'active-pin' : ''}" style="width: 28px; height: 28px; font-size: 11px;">
+                            ${loc.id}
+                        </div>
+                    </div>
+                `,
+                iconSize: [34, 34],
+                iconAnchor: [17, 17]
+            });
+        }
+
+        // Render Poligon Delineasi Sub-Segmen RT/RW, Label & Marker ke Peta
+        function renderMapFeatures() {
+            markersLayerGroup.clearLayers();
+            polygonsLayerGroup.clearLayers();
+            labelsLayerGroup.clearLayers();
+            markerMap = {};
+            locationBoundsMap = {};
+            segmentPolygonMap = {};
+
+            filteredLocations.forEach(loc => {
+                const isLocActive = (loc.id === activeLocationId);
+                const style = getPriorityStyle(loc.prioritas);
+                const locPolygons = [];
+
+                // Render setiap sub-poligon delineasi RT/RW sesuai peta Lampiran II SK 2025
+                loc.segments.forEach(seg => {
+                    const isSegHighlighted = isLocActive && (activeSegmentCode === seg.code);
+                    const segKey = `${loc.id}::${seg.code}`;
+
+                    // Warna segmen: gunakan warna gradasi RT/RW dari Lampiran II jika subsegments aktif, atau seragam prioritas
+                    const fillColor = layerVisibility.subsegments ? seg.color : style.hex;
+                    const borderColor = isSegHighlighted
+                        ? '#FEF08A'
+                        : (isLocActive ? '#FBBF24' : (layerVisibility.subsegments ? '#ffffff' : style.hex));
+
+                    const poly = L.polygon(seg.coords, {
+                        color: borderColor,
+                        weight: isSegHighlighted ? 4 : (isLocActive ? 2.8 : 1.8),
+                        dashArray: isSegHighlighted ? '8, 5' : (isLocActive ? '6, 4' : null),
+                        fillColor: fillColor,
+                        fillOpacity: isSegHighlighted ? 0.62 : (isLocActive ? 0.42 : 0.34),
+                        className: (isSegHighlighted || isLocActive) ? 'animated-polygon' : ''
+                    });
+
+                    // Popup detail per RT/RW saat poligon diklik
+                    const popupHtml = `
+                        <div class="font-sans text-xs min-w-[210px] p-0.5">
+                            <div class="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-slate-200">
+                                <span class="font-extrabold text-gov-navy">#${loc.id} ${loc.name}</span>
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">${seg.prioritas}</span>
+                            </div>
+                            <div class="font-bold text-gov-teal text-[11px] mb-1">${seg.code}</div>
+                            <div class="space-y-0.5 text-[11px] text-slate-700">
+                                <div class="flex justify-between"><span>Luas Segmen:</span> <b>${seg.luas.toFixed(2).replace('.', ',')} Ha</b></div>
+                                <div class="flex justify-between"><span>Penduduk:</span> <b>${seg.jiwa.toLocaleString('id-ID')} Jiwa</b></div>
+                                <div class="flex justify-between"><span>Kepadatan:</span> <b>${seg.kepadatan} Jiwa/Ha</b></div>
+                                <div class="flex justify-between"><span>Kekumuhan:</span> <b>${seg.tingkatKumuh} (${seg.nilaiKumuh})</b></div>
+                                <div class="flex justify-between"><span>Pertimbangan Lain:</span> <b>${seg.tingkatPertimbangan} (${seg.nilaiPertimbangan})</b></div>
+                                <div class="flex justify-between"><span>Legalitas Tanah:</span> <b class="text-emerald-700">${loc.legalitas}</b></div>
+                            </div>
+                        </div>
+                    `;
+                    poly.bindPopup(popupHtml);
+
+                    poly.on('click', (e) => {
+                        L.DomEvent.stopPropagation(e);
+                        stopAutoTour();
+                        focusLocation(loc.id, seg.code);
+                    });
+
+                    if (layerVisibility.polygons) {
+                        poly.addTo(polygonsLayerGroup);
+                    }
+
+                    // Label RT/RW di pusat poligon
+                    if (layerVisibility.labels && layerVisibility.polygons) {
+                        const center = poly.getBounds().getCenter();
+                        const labelMarker = L.marker(center, {
+                            icon: L.divIcon({ className: 'empty-icon', iconSize: [0, 0] }),
+                            interactive: false
+                        });
+                        labelMarker.bindTooltip(`${seg.code} (${seg.luas.toFixed(2).replace('.', ',')} Ha)`, {
+                            permanent: true,
+                            direction: 'center',
+                            className: 'rtrw-label'
+                        });
+                        labelMarker.addTo(labelsLayerGroup);
+                    }
+
+                    locPolygons.push(poly);
+                    segmentPolygonMap[segKey] = poly;
+                });
+
+                // Simpan bounds gabungan seluruh poligon lokasi
+                if (locPolygons.length > 0) {
+                    const fg = L.featureGroup(locPolygons);
+                    locationBoundsMap[loc.id] = fg.getBounds();
+                }
+
+                // Marker Pin Bernomor di Pusat Lokasi
+                const marker = L.marker([loc.lat, loc.lng], {
+                    icon: createCustomMarkerIcon(loc, isLocActive)
+                });
+
+                marker.bindTooltip(`#${loc.id} ${loc.name} (${loc.luas.toFixed(2).replace('.', ',')} Ha • ${loc.segments.length} Segmen)`, {
+                    direction: 'top',
+                    offset: [0, -14],
+                    className: 'slum-tooltip'
+                });
+
+                marker.on('click', () => {
+                    stopAutoTour();
+                    focusLocation(loc.id);
+                });
+
+                marker.addTo(markersLayerGroup);
+                markerMap[loc.id] = marker;
+            });
+        }
+
+        // 4. FUNGSI FOKUS & ANIMASI FITBOUNDS KE POLIGON DELINEASI LOKASI
+        function focusLocation(id, specificSegmentCode = null) {
+            const loc = slumLocations.find(item => item.id === id);
+            if (!loc) return;
+
+            activeLocationId = id;
+            activeSegmentCode = specificSegmentCode || (loc.segments.length > 0 ? loc.segments[0].code : null);
+
+            const idxInFiltered = filteredLocations.findIndex(item => item.id === id);
+            if (idxInFiltered !== -1) {
+                currentTourIndex = idxInFiltered;
+            }
+
+            // Perbarui visual poligon & marker
+            renderMapFeatures();
+            renderLocationPills();
+            updateDetailPanel(loc);
+
+            // Zoom presisi (flyToBounds) ke batas delineasi poligon kawasan tersebut
+            if (locationBoundsMap[id]) {
+                map.flyToBounds(locationBoundsMap[id].pad(0.28), {
+                    animate: true,
+                    duration: 1.35,
+                    maxZoom: 17
+                });
+            } else {
+                map.flyTo([loc.lat, loc.lng], loc.zoom, { animate: true, duration: 1.35 });
+            }
+
+            // Jika ada sub-segmen spesifik yang diklik, buka popup-nya
+            if (specificSegmentCode) {
+                const segKey = `${id}::${specificSegmentCode}`;
+                if (segmentPolygonMap[segKey]) {
+                    setTimeout(() => {
+                        if (segmentPolygonMap[segKey]) segmentPolygonMap[segKey].openPopup();
+                    }, 600);
+                }
+            } else if (markerMap[id]) {
+                setTimeout(() => {
+                    if (markerMap[id]) markerMap[id].openTooltip();
+                }, 650);
+            }
+
+            // Update badge counter & banner
+            const counterBadge = document.getElementById('tourCounterBadge');
+            counterBadge.textContent = `Lokasi #${loc.id} dari ${filteredLocations.length} terfilter`;
+
+            const banner = document.getElementById('activeTourBanner');
+            const bannerText = document.getElementById('activeTourBannerText');
+            banner.classList.remove('hidden');
+            bannerText.textContent = `DELINEASI #${loc.id}: ${loc.name.toUpperCase()} (${loc.luas.toFixed(2).replace('.', ',')} Ha • ${loc.segments.length} Segmen RT/RW)`;
+        }
+
+        // Highlight satu segmen RT/RW spesifik di dalam lokasi aktif
+        function focusSubSegment(locId, segCode) {
+            stopAutoTour();
+            activeLocationId = locId;
+            activeSegmentCode = segCode;
+            renderMapFeatures();
+
+            const loc = slumLocations.find(item => item.id === locId);
+            if (loc) updateDetailPanel(loc);
+
+            const segKey = `${locId}::${segCode}`;
+            const poly = segmentPolygonMap[segKey];
+            if (poly) {
+                map.flyToBounds(poly.getBounds().pad(0.45), {
+                    animate: true,
+                    duration: 1.0,
+                    maxZoom: 18
+                });
+                setTimeout(() => poly.openPopup(), 500);
+            }
+        }
+
+        // Reset Tampilan Peta ke Seluruh Kota Singkawang
+        function resetMapView() {
+            stopAutoTour();
+            activeLocationId = null;
+            activeSegmentCode = null;
+            currentTourIndex = -1;
+            renderMapFeatures();
+            renderLocationPills();
+            updateDetailPanel(null);
+
+            document.getElementById('activeTourBanner').classList.add('hidden');
+            document.getElementById('tourCounterBadge').textContent = `Semua (${filteredLocations.length} Lokasi)`;
+
+            const allBounds = Object.values(locationBoundsMap);
+            if (allBounds.length > 0) {
+                let combined = allBounds[0];
+                for (let i = 1; i < allBounds.length; i++) {
+                    combined = combined.extend(allBounds[i]);
+                }
+                map.flyToBounds(combined.pad(0.12), { duration: 1.2 });
+            } else {
+                map.flyTo([0.892, 108.975], 12, { duration: 1.2 });
+            }
+        }
+
+        // 5. KONTROL TUR ANIMASI OTOMATIS (DENGAN ANIMASI SOROTAN SUB-SEGMEN RT/RW)
+        function toggleAutoTour() {
+            if (isAutoPlaying) {
+                stopAutoTour();
+            } else {
+                startAutoTour();
+            }
+        }
+
+        function startAutoTour() {
+            if (filteredLocations.length === 0) return;
+            isAutoPlaying = true;
+
+            const btn = document.getElementById('btnPlayPause');
+            const icon = document.getElementById('iconPlayPause');
+            const text = document.getElementById('textPlayPause');
+            btn.className = "flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-gov-navy font-extrabold text-xs shadow-sm transition active:scale-95";
+            icon.className = "fa-solid fa-pause";
+            text.textContent = "Jeda Tur";
+
+            document.getElementById('tourPulseDot').classList.remove('hidden');
+            document.getElementById('tourStaticDot').className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400";
+
+            stepNextTour();
+
+            // Pindah otomatis antar kawasan setiap 4,8 detik
+            tourInterval = setInterval(() => {
+                stepNextTour();
+            }, 4800);
+        }
+
+        function stopAutoTour() {
+            isAutoPlaying = false;
+            if (tourInterval) {
+                clearInterval(tourInterval);
+                tourInterval = null;
+            }
+            if (segmentCycleInterval) {
+                clearInterval(segmentCycleInterval);
+                segmentCycleInterval = null;
+            }
+
+            const btn = document.getElementById('btnPlayPause');
+            const icon = document.getElementById('iconPlayPause');
+            const text = document.getElementById('textPlayPause');
+            btn.className = "flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-gov-teal to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white font-bold text-xs shadow-sm transition active:scale-95";
+            icon.className = "fa-solid fa-play";
+            text.textContent = "Putar Tur Otomatis";
+
+            document.getElementById('tourPulseDot').classList.add('hidden');
+            document.getElementById('tourStaticDot').className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-slate-400";
+        }
+
+        function stepNextTour() {
+            if (filteredLocations.length === 0) return;
+            if (segmentCycleInterval) {
+                clearInterval(segmentCycleInterval);
+                segmentCycleInterval = null;
+            }
+
+            currentTourIndex = (currentTourIndex + 1) % filteredLocations.length;
+            const loc = filteredLocations[currentTourIndex];
+            focusLocation(loc.id);
+
+            // Selama berada di kawasan ini, sorot setiap sub-segmen RT/RW secara bergilir
+            if (loc.segments && loc.segments.length > 1) {
+                let segIdx = 0;
+                const stepDelay = Math.max(850, Math.floor(4200 / loc.segments.length));
+                segmentCycleInterval = setInterval(() => {
+                    if (!isAutoPlaying || activeLocationId !== loc.id) {
+                        clearInterval(segmentCycleInterval);
+                        return;
+                    }
+                    segIdx = (segIdx + 1) % loc.segments.length;
+                    activeSegmentCode = loc.segments[segIdx].code;
+                    renderMapFeatures();
+                    updateDetailPanel(loc);
+                }, stepDelay);
+            }
+        }
+
+        function nextLocation() {
+            stopAutoTour();
+            if (filteredLocations.length === 0) return;
+            currentTourIndex = (currentTourIndex + 1) % filteredLocations.length;
+            focusLocation(filteredLocations[currentTourIndex].id);
+        }
+
+        function prevLocation() {
+            stopAutoTour();
+            if (filteredLocations.length === 0) return;
+            currentTourIndex = (currentTourIndex - 1 + filteredLocations.length) % filteredLocations.length;
+            focusLocation(filteredLocations[currentTourIndex].id);
+        }
+
+        // 6. FILTER KECAMATAN & PRIORITAS
+        function applyFilters() {
+            stopAutoTour();
+            const kec = document.getElementById('filterKecamatan').value;
+            const prio = document.getElementById('filterPrioritas').value;
+
+            filteredLocations = slumLocations.filter(loc => {
+                const matchKec = (kec === 'ALL' || loc.kecamatan === kec);
+                const matchPrio = (prio === 'ALL' || loc.prioritas === prio);
+                return matchKec && matchPrio;
+            });
+
+            activeLocationId = null;
+            activeSegmentCode = null;
+            currentTourIndex = -1;
+
+            document.getElementById('filteredCountText').textContent = `Menampilkan ${filteredLocations.length} dari 10 lokasi`;
+            document.getElementById('tourCounterBadge').textContent = `Terfilter (${filteredLocations.length} Lokasi)`;
+            document.getElementById('activeTourBanner').classList.add('hidden');
+
+            renderMapFeatures();
+            renderLocationPills();
+            updateDetailPanel(null);
+
+            const allBounds = Object.values(locationBoundsMap);
+            if (allBounds.length > 0) {
+                let combined = allBounds[0];
+                for (let i = 1; i < allBounds.length; i++) {
+                    combined = combined.extend(allBounds[i]);
+                }
+                map.flyToBounds(combined.pad(0.18), { duration: 1.0 });
+            }
+        }
+
+        // Render Daftar Tombol Cepat 10 Lokasi di Bawah Peta
+        function renderLocationPills() {
+            const container = document.getElementById('locationPillsContainer');
+            container.innerHTML = '';
+
+            if (filteredLocations.length === 0) {
+                container.innerHTML = `<span class="text-xs text-rose-600 font-medium py-1">Tidak ada lokasi yang sesuai dengan kombinasi filter yang dipilih.</span>`;
+                return;
+            }
+
+            filteredLocations.forEach(loc => {
+                const isActive = (loc.id === activeLocationId);
+                const style = getPriorityStyle(loc.prioritas);
+
+                const btn = document.createElement('button');
+                btn.onclick = () => {
+                    stopAutoTour();
+                    focusLocation(loc.id);
+                };
+                btn.className = isActive
+                    ? "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-gov-navy text-amber-300 ring-2 ring-amber-400 shadow-sm transition"
+                    : "flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition";
+
+                btn.innerHTML = `
+                    <span class="w-4 h-4 rounded-full ${style.bgClass} text-white text-[10px] font-bold flex items-center justify-center">${loc.id}</span>
+                    <span>${loc.name}</span>
+                    <span class="text-[10px] opacity-75">(${loc.luas.toFixed(2).replace('.', ',')} Ha)</span>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        // 7. PERBARUI PANEL DETAIL LOKASI & DAFTAR SUB-SEGMEN RT/RW
+        function updateDetailPanel(loc) {
+            const badgeNo = document.getElementById('detailBadgeNo');
+            const badgePrio = document.getElementById('detailBadgePrioritas');
+            const title = document.getElementById('detailTitle');
+            const subtitle = document.getElementById('detailSubtitle');
+            const luas = document.getElementById('detailLuas');
+            const jiwa = document.getElementById('detailJiwa');
+            const kepadatan = document.getElementById('detailKepadatan');
+            const rtrw = document.getElementById('detailRtRw');
+            const koordinat = document.getElementById('detailKoordinat');
+            const skorKumuh = document.getElementById('detailSkorKumuh');
+            const pertimbangan = document.getElementById('detailPertimbangan');
+            const persenText = document.getElementById('detailPersenText');
+            const persenBar = document.getElementById('detailPersenBar');
+            const segmentCount = document.getElementById('detailSegmentCount');
+            const segmentsList = document.getElementById('detailSegmentsList');
+            const aspekList = document.getElementById('detailAspekList');
+
+            if (!loc) {
+                badgeNo.textContent = "RINGKASAN KOTA";
+                badgeNo.className = "px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-gov-navy";
+                badgePrio.textContent = "SK No. 600.2/91/2025";
+                title.textContent = "Kota Singkawang (10 Lokasi)";
+                subtitle.innerHTML = `<i class="fa-solid fa-map-pin text-amber-400"></i> <span>5 Kecamatan &bull; 24 Segmen Delineasi RT/RW</span>`;
+                luas.textContent = "88,14 Ha";
+                jiwa.textContent = "9.156";
+                kepadatan.textContent = "104/Ha";
+                rtrw.textContent = "24 Satuan Lingkungan RT/RW";
+                koordinat.textContent = "0.8920° LU, 108.9750° BT";
+                skorKumuh.textContent = "Kumuh Ringan (Skor 16–31)";
+                pertimbangan.textContent = "Tinggi, Sedang & Rendah (5–15)";
+                persenText.textContent = "100% Total Kota (88,14 Ha)";
+                persenBar.style.width = "100%";
+
+                segmentCount.textContent = "10 Kawasan / 24 RT-RW";
+                segmentsList.innerHTML = slumLocations.map(item => `
+                    <div onclick="focusLocation(${item.id})" class="p-2 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200/80 flex items-center justify-between cursor-pointer transition text-[11px]">
+                        <div class="flex items-center gap-2">
+                            <span class="w-4 h-4 rounded-full bg-gov-navy text-amber-300 text-[10px] font-bold flex items-center justify-center shrink-0">${item.id}</span>
+                            <div>
+                                <div class="font-bold text-slate-800">${item.name}</div>
+                                <div class="text-[10px] text-slate-500">${item.segments.length} segmen RT/RW &bull; Kec. ${item.kecamatan}</div>
+                            </div>
+                        </div>
+                        <span class="font-extrabold text-gov-teal">${item.luas.toFixed(2).replace('.', ',')} Ha</span>
+                    </div>
+                `).join('');
+
+                aspekList.innerHTML = `
+                    <div class="p-2.5 rounded-xl bg-teal-50/70 border border-teal-100 text-slate-700 flex items-start gap-2">
+                        <i class="fa-solid fa-circle-play text-gov-teal mt-0.5"></i>
+                        <span>Klik <strong>"Putar Tur Otomatis"</strong> atau klik poligon delineasi pada peta untuk menyorot batas RT/RW sesuai Lampiran II SK Kumuh 2025.</span>
+                    </div>
+                `;
+                return;
+            }
+
+            const pctKota = ((loc.luas / 88.14) * 100).toFixed(1);
+
+            badgeNo.textContent = `LOKASI #${loc.id} DARI 10`;
+            badgeNo.className = "px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-gov-navy";
+            badgePrio.textContent = `Prioritas ${loc.prioritas}`;
+            title.textContent = loc.name;
+            subtitle.innerHTML = `<i class="fa-solid fa-location-dot text-amber-400"></i> <span>Kel. ${loc.kelurahan}, Kec. ${loc.kecamatan}</span>`;
+
+            luas.textContent = `${loc.luas.toFixed(2).replace('.', ',')} Ha`;
+            jiwa.textContent = loc.jiwa.toLocaleString('id-ID');
+            kepadatan.textContent = `${loc.kepadatan}/Ha`;
+            rtrw.textContent = loc.rtrw;
+            koordinat.textContent = `${loc.lat.toFixed(4)}° LU, ${loc.lng.toFixed(4)}° BT`;
+            skorKumuh.textContent = loc.skorKumuh;
+            pertimbangan.textContent = loc.pertimbangan;
+
+            persenText.textContent = `${pctKota.replace('.', ',')}% dari total kota (${loc.luas.toFixed(2).replace('.', ',')} Ha)`;
+            persenBar.style.width = `${Math.max(5, pctKota)}%`;
+
+            // Render sub-segmen RT/RW interaktif
+            segmentCount.textContent = `${loc.segments.length} Segmen RT/RW`;
+            segmentsList.innerHTML = loc.segments.map(seg => {
+                const isSegActive = (activeSegmentCode === seg.code);
+                return `
+                    <div onclick="focusSubSegment(${loc.id}, '${seg.code}')" class="p-2 rounded-xl border cursor-pointer transition text-[11px] ${isSegActive ? 'bg-amber-50 border-amber-400 ring-1 ring-amber-400 shadow-xs' : 'bg-slate-50 hover:bg-slate-100 border-slate-200/80'}">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="w-3.5 h-3.5 rounded-xs border border-slate-400 shrink-0" style="background-color: ${seg.color};"></span>
+                                <span class="font-extrabold text-gov-navy">${seg.code}</span>
+                            </div>
+                            <span class="font-extrabold text-gov-teal">${seg.luas.toFixed(2).replace('.', ',')} Ha</span>
+                        </div>
+                        <div class="mt-1 flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-600 pl-5">
+                            <span><b>${seg.jiwa.toLocaleString('id-ID')}</b> Jiwa (${seg.kepadatan}/Ha)</span>
+                            <span>Kumuh: <b>${seg.nilaiKumuh}</b> &bull; Pertimbangan: <b>${seg.tingkatPertimbangan} (${seg.nilaiPertimbangan})</b></span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            aspekList.innerHTML = loc.aspekFokus.map(item => `
+                <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-700 flex items-start gap-2">
+                    <i class="fa-solid fa-circle-check text-gov-teal mt-0.5 shrink-0"></i>
+                    <span>${item}</span>
+                </div>
+            `).join('');
+        }
+
+        // 8. RENDER TABEL REKAPITULASI DI TAB INFOGRAFIS
+        function renderRekapTable() {
+            const tbody = document.getElementById('rekapTableBody');
+            tbody.innerHTML = slumLocations.map(loc => {
+                const style = getPriorityStyle(loc.prioritas);
+                return `
+                    <tr onclick="jumpToLocationFromTable(${loc.id})" class="hover:bg-blue-50/70 cursor-pointer transition">
+                        <td class="py-2.5 px-4 font-bold text-gov-navy">${loc.id}</td>
+                        <td class="py-2.5 px-4 font-extrabold text-slate-900">${loc.name}</td>
+                        <td class="py-2.5 px-4 text-slate-600">${loc.kelurahan}, ${loc.kecamatan}</td>
+                        <td class="py-2.5 px-4 text-slate-600 text-[11px]">${loc.rtrw}</td>
+                        <td class="py-2.5 px-4 text-right font-bold text-gov-teal">${loc.luas.toFixed(2).replace('.', ',')}</td>
+                        <td class="py-2.5 px-4 text-right font-semibold text-slate-800">${loc.jiwa.toLocaleString('id-ID')}</td>
+                        <td class="py-2.5 px-4 text-right text-slate-600">${loc.kepadatan} jiwa/Ha</td>
+                        <td class="py-2.5 px-4 text-center text-slate-700 font-medium">${loc.pertimbangan}</td>
+                        <td class="py-2.5 px-4 text-center">
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${style.badgeClass}">${loc.prioritas}</span>
+                        </td>
+                        <td class="py-2.5 px-4 text-center">
+                            <button class="px-2.5 py-1 rounded-lg bg-gov-blue hover:bg-gov-teal text-white text-[11px] font-bold transition">
+                                <i class="fa-solid fa-crosshairs mr-1"></i>Peta
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function jumpToLocationFromTable(id) {
+            switchMainTab('peta');
+            setTimeout(() => {
+                map.invalidateSize();
+                focusLocation(id);
+            }, 150);
+        }
+
+        // 9. NAVIGASI TAB UTAMA
+        function switchMainTab(tabName) {
+            const sections = ['peta', 'infografis', 'pokja'];
+            sections.forEach(sec => {
+                const el = document.getElementById(`section-${sec}`);
+                const btn = document.getElementById(`tabBtn-${sec}`);
+                if (sec === tabName) {
+                    el.classList.remove('hidden');
+                    btn.className = "tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-gov-amber text-gov-navy shadow transition-all";
+                } else {
+                    el.classList.add('hidden');
+                    btn.className = "tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white/85 hover:text-white hover:bg-white/10 transition-all";
+                }
+            });
+
+            if (tabName === 'peta' && map) {
+                setTimeout(() => map.invalidateSize(), 100);
+            }
+        }
+
+        // 10. INISIALISASI GRAFIK CHART.JS
+        function initCharts() {
+            // Grafik 1: Bar & Line Chart Perbandingan 10 Lokasi
+            const ctxLoc = document.getElementById('chartLocations').getContext('2d');
+            new Chart(ctxLoc, {
+                type: 'bar',
+                data: {
+                    labels: slumLocations.map(l => `${l.id}. ${l.name}`),
+                    datasets: [
+                        {
+                            label: 'Luas Kawasan (Ha)',
+                            data: slumLocations.map(l => l.luas),
+                            backgroundColor: '#0D9488',
+                            borderRadius: 6,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Jumlah Penduduk (Jiwa)',
+                            data: slumLocations.map(l => l.jiwa),
+                            type: 'line',
+                            borderColor: '#D97706',
+                            backgroundColor: '#F59E0B',
+                            borderWidth: 2.5,
+                            pointRadius: 4,
+                            tension: 0.25,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { font: { family: 'Inter', weight: '600', size: 11 } }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { font: { family: 'Inter', size: 10, weight: '600' } },
+                            grid: { display: false }
+                        },
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: { display: true, text: 'Luas (Hektar)', font: { size: 11, weight: 'bold' } },
+                            grid: { color: '#f1f5f9' }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: { display: true, text: 'Penduduk (Jiwa)', font: { size: 11, weight: 'bold' } },
+                            grid: { drawOnChartArea: false }
+                        }
+                    }
+                }
+            });
+
+            // Grafik 2: Doughnut Chart Sebaran per Kecamatan
+            const ctxKec = document.getElementById('chartKecamatan').getContext('2d');
+            new Chart(ctxKec, {
+                type: 'doughnut',
+                data: {
+                    labels: [
+                        'Singkawang Selatan',
+                        'Singkawang Tengah',
+                        'Singkawang Barat',
+                        'Singkawang Timur',
+                        'Singkawang Utara'
+                    ],
+                    datasets: [{
+                        data: [54.37, 15.77, 8.01, 7.56, 2.43],
+                        backgroundColor: [
+                            '#0B1F3A',
+                            '#0D9488',
+                            '#F59E0B',
+                            '#3B82F6',
+                            '#E11D48'
+                        ],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '62%',
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const val = context.parsed;
+                                    const pct = ((val / 88.14) * 100).toFixed(1);
+                                    return ` ${context.label}: ${val.toFixed(2).replace('.', ',')} Ha (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Jalankan saat halaman selesai dimuat
+        window.onload = function() {
+            initMap();
+            initCharts();
+        };
+    </script>
+</body>
+</html>
